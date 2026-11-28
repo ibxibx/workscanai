@@ -739,7 +739,9 @@ recorded run without calling a model.
 | Results breaking the prompt's own rules | 37% (next fix: roadmap item 003) |
 | Malformed or incomplete results shown as complete | 1% |
 
-Details and caveats (model-written v1 labels): [`evals/README.md`](evals/README.md).
+Labels were drafted with Claude following [`evals/LABELING.md`](evals/LABELING.md);
+part of them were set or corrected by Ian and collaborators. Details and caveats:
+[`evals/README.md`](evals/README.md).
 Roadmap and specs: [`specs/`](specs/).
 
 ---
