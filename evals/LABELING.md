@@ -111,3 +111,10 @@ new workflows (manufacturing, logistics, teacher, real-estate agent, DevOps,
 insurance claims, nonprofit, design studio). Written and labelled by Claude
 (Opus, via Claude Code) on 2026-10-02 with this guide, before any analyzer run
 on the new tasks. Same limitation as v1.
+
+## Human contributions
+
+Across v1 and v2, part of the labels (scores, bands or decision layers) were set
+or corrected by Ian and collaborators. The per-record `labeled_by` /
+`reviewed_by` fields were not updated at the time and still show the Claude
+default; backfilling them per task is the next provenance fix.
