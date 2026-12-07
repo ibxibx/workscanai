@@ -155,9 +155,12 @@ v2 label review before any prompt tuning.
 
 ## Honest limitations
 
-- `tasks_v1` labels were written by a Claude model from `LABELING.md`, not by a
-  human domain expert, and the scorer is also a Claude model. A human review of
-  the labels is the first planned improvement.
+- Labels are mixed provenance: most were drafted by a Claude model from
+  `LABELING.md`, and part were set or corrected by Ian and collaborators. The
+  per-task `labeled_by` / `reviewed_by` fields do not yet record which ones, so
+  they still show the Claude default; backfilling them is the next step. Because
+  the scorer is also a Claude model, agreement on Claude-drafted labels may be
+  flattered by shared model habits, and a full human review remains planned.
 - The CLI backend adds a one-line neutral system prompt and ignores `max_tokens`;
   use `--backend api` for a production-identical run.
 - 100 tasks is still a small set: treat differences of a few points as noise.
