@@ -422,7 +422,7 @@ Visitors on a public `/report/{code}` page can unlock the full PDF report and th
 - `EmailGateCard.tsx` renders the gate on the report page; `WalkthroughCta.tsx` offers a guided next step after unlock
 
 ### Quick-Win Retention Digest
-A daily cron job (`POST /cron/quick-win-digest`, secured by `x-admin-secret`) finds report leads captured ~3 days earlier who haven't yet received a follow-up, picks the single highest-ROI *easy* task from their report, and emails it as a gentle nudge — turning a one-time report view into a second touch.
+A daily cron job (`POST /api/cron/quick-win-digest`, secured by `x-admin-secret`, run by GitHub Actions) finds report leads captured 3–10 days earlier (the extra days catch up any missed run) who haven't yet received a follow-up, picks the single highest-ROI *easy* task from their report, and emails it as a gentle nudge — turning a one-time report view into a second touch.
 
 ---
 
@@ -574,7 +574,7 @@ workscanai/
 │           ├── consent.ts                      # Cookie-consent state + CustomEvent bus
 │           └── wake-ping.ts                    # Backend warm-up ping on page load
 │
-├── vercel.json                  # Cron: keep-alive ping to Render every 5 days
+├── .github/workflows/cron-jobs.yml  # Keep-alive (every ~10 min) + daily quick-win digest, cold-start tolerant
 ├── render.yaml                  # Render deployment config
 └── docker-compose.yml           # Local full-stack dev
 ```
@@ -690,7 +690,7 @@ POSTHOG_API_KEY, POSTHOG_HOST
 
 > ⚠️ Never use the Render dashboard's "Environment" editor to save vars — it replaces ALL vars on each save. Use the Render REST API (`PUT /v1/services/{id}/env-vars`) instead.
 
-**Free tier keep-alive:** `vercel.json` includes a cron job that pings `GET /api/keep-alive` every 5 days at 9am UTC to prevent Render from spinning down the service.
+**Free tier keep-alive:** `.github/workflows/cron-jobs.yml` (GitHub Actions, free for public repos) pings Render's `/health` every ~10 min and runs the daily quick-win digest. Each run waits until `/health` returns 200, so a Render cold start (~60–70s of 503s) is a slow run, not a failure. Needs the repo secret `ADMIN_SECRET` for the digest. `vercel.json` has no cron — Vercel Hobby crons that run more than once a day break deploys.
 
 ### Vercel (Frontend)
 

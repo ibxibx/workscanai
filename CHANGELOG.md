@@ -21,6 +21,11 @@ item adds a line under **Unreleased** in the same PR.
   malformed-output reporting, and a 100-task baseline. (010)
 
 ### Fixed
+- Scheduled jobs no longer fail on Render cold starts: keep-alive and the
+  quick-win digest moved from cron-job.org (30s timeout vs ~70s of 503s while
+  Render boots) to `.github/workflows/cron-jobs.yml`, which waits for
+  `/health` before calling. The digest now covers leads 3–10 days old, so a
+  missed run is caught up instead of silently dropping that day's leads.
 - Pre-commit secret scanner decodes staged files as UTF-8. On Windows it used
   cp1252, failed on some UTF-8 characters and skipped those files without
   blocking the commit. Regression tests added. (001, #4)
