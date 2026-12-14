@@ -1,5 +1,11 @@
 # Scheduled jobs for the Render free-tier backend.
 #
+# STATUS (Dec 2026): DISABLED in the Actions tab. GitHub refuses to start jobs
+# on this account ("account is locked due to a billing issue"). Until that is
+# resolved, cron-job.org is the live scheduler for keep-alive (every 10 min).
+# Re-enable this workflow and switch off cron-job.org only after a manual
+# keep-alive and digest run both succeed here.
+#
 # Replaces the cron-job.org jobs, which failed whenever Render was asleep:
 # a cold boot takes ~60-70s and answers 503 ("Application loading") the whole
 # time, while cron-job.org gives up after 30s and marks the run failed.

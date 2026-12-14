@@ -41,7 +41,7 @@ flowchart TB
     services --> resend
     services --> n8n
 
-    keepalive["GitHub Actions cron<br/>(.github/workflows/cron-jobs.yml)"] -.->|ping /health every ~10 min<br/>+ daily digest| api
+    keepalive["cron-job.org<br/>(GitHub Actions workflow on standby)"] -.->|ping /health every 10 min| api
 ```
 
 ## Request lifecycle (analyze flow)

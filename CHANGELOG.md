@@ -26,6 +26,8 @@ item adds a line under **Unreleased** in the same PR.
   Render boots) to `.github/workflows/cron-jobs.yml`, which waits for
   `/health` before calling. The digest now covers leads 3–10 days old, so a
   missed run is caught up instead of silently dropping that day's leads.
+  The GitHub workflow is disabled for now (Actions blocked by an account
+  billing lock); cron-job.org stays the live keep-alive, now every 10 min.
 - Pre-commit secret scanner decodes staged files as UTF-8. On Windows it used
   cp1252, failed on some UTF-8 characters and skipped those files without
   blocking the commit. Regression tests added. (001, #4)
