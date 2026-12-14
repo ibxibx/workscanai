@@ -1,7 +1,7 @@
 """
 Cron-triggered retention jobs (#9 — Quick Win of the Week T+3 digest).
 
-Hit once daily by the existing cron-job.org account, secured by the same
+Hit once daily by the GitHub Actions workflow .github/workflows/cron-jobs.yml, secured by the same
 x-admin-secret header used by the admin dashboard. Picks up report-gate leads
 captured ~3 days ago that haven't yet received a digest, finds the single
 highest-ROI quick win in their report, and emails it as a gentle nudge to act.
@@ -27,6 +27,9 @@ router = APIRouter()
 RESEND_API_KEY = settings.RESEND_API_KEY
 FROM_EMAIL = settings.FROM_EMAIL
 APP_URL = settings.APP_URL
+
+DIGEST_MIN_AGE_DAYS = 3   # T+3: first eligible day
+DIGEST_MAX_AGE_DAYS = 10  # catch-up horizon for missed runs
 
 
 def _pick_quick_win(results):
@@ -102,13 +105,19 @@ async def quick_win_digest(db: Session = Depends(get_db), _=Depends(_require_adm
                            dry_run: bool = False):
     """Send the T+3 quick-win digest to leads captured ~3 days ago.
 
-    Idempotent: only picks leads with digest_sent_at IS NULL in the 3–4 day
-    window, and stamps digest_sent_at after each send so re-runs never double-send.
+    Idempotent: only picks leads with digest_sent_at IS NULL that are 3–10 days
+    old (so a missed run is caught up next day), and stamps digest_sent_at
+    after each send so re-runs never double-send.
     Pass ?dry_run=true to preview who would receive it without sending.
     """
     now = datetime.now(timezone.utc)
-    window_start = now - timedelta(days=4)
-    window_end = now - timedelta(days=3)
+    # Catch-up window: anything 3–10 days old that hasn't been sent yet. A 24h
+    # window meant a single failed/missed cron run (e.g. Render cold start)
+    # silently dropped that day's leads forever. digest_sent_at keeps it
+    # idempotent, and the 10-day cap stops a long outage from emailing
+    # very stale leads.
+    window_start = now - timedelta(days=DIGEST_MAX_AGE_DAYS)
+    window_end = now - timedelta(days=DIGEST_MIN_AGE_DAYS)
 
     leads = db.query(ReportLead).filter(and_(
         ReportLead.digest_sent_at.is_(None),

@@ -1,0 +1,90 @@
+# Scheduled jobs for the Render free-tier backend.
+#
+# Replaces the cron-job.org jobs, which failed whenever Render was asleep:
+# a cold boot takes ~60-70s and answers 503 ("Application loading") the whole
+# time, while cron-job.org gives up after 30s and marks the run failed.
+# Here every call first waits until /health answers 200, so a cold start is
+# just a slow run, not a failure.
+#
+# Free: GitHub Actions minutes are unlimited for public repos.
+# Note: GitHub pauses scheduled workflows after 60 days without repo activity;
+# re-enable from the Actions tab if that ever happens.
+#
+# Required repo secret: ADMIN_SECRET (same value as on Render) for the digest.
+
+name: cron-jobs
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # keep-alive (GitHub may delay runs; harmless)
+    - cron: "17 7 * * *"     # quick-win digest, daily 07:17 UTC
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Which job to run"
+        type: choice
+        options: [keep-alive, digest]
+        default: keep-alive
+
+concurrency:
+  group: cron-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+
+env:
+  BACKEND_URL: https://workscanai.onrender.com
+
+jobs:
+  keep-alive:
+    if: github.event.schedule == '*/10 * * * *' || inputs.job == 'keep-alive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Wake backend (wait out cold start)
+        run: |
+          for i in $(seq 1 24); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$BACKEND_URL/health" || echo 000)
+            echo "attempt $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::error::Backend did not become healthy within ~4 min"
+          exit 1
+
+  digest:
+    if: github.event.schedule == '17 7 * * *' || inputs.job == 'digest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wake backend (wait out cold start)
+        run: |
+          for i in $(seq 1 24); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$BACKEND_URL/health" || echo 000)
+            echo "attempt $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::error::Backend did not become healthy within ~4 min"
+          exit 1
+
+      - name: Send quick-win digest
+        env:
+          ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
+        run: |
+          if [ -z "$ADMIN_SECRET" ]; then
+            echo "::error::Repo secret ADMIN_SECRET is not set"; exit 1
+          fi
+          # Retry only on 5xx / network errors; the endpoint is idempotent
+          # (digest_sent_at), so a retry never double-sends.
+          for i in 1 2 3; do
+            code=$(curl -s -o body.json -w '%{http_code}' --max-time 120 -X POST \
+              -H "x-admin-secret: $ADMIN_SECRET" \
+              "$BACKEND_URL/api/cron/quick-win-digest" || echo 000)
+            echo "attempt $i: HTTP $code"; cat body.json 2>/dev/null; echo
+            case "$code" in
+              2*) exit 0 ;;
+              4*) echo "::error::Digest rejected (HTTP $code)"; exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::Digest failed after retries"
+          exit 1
