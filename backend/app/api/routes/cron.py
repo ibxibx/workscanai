@@ -1,7 +1,7 @@
 """
 Cron-triggered retention jobs (#9 — Quick Win of the Week T+3 digest).
 
-Hit once daily by the GitHub Actions workflow .github/workflows/cron-jobs.yml, secured by the same
+Meant to be hit once daily by a scheduler (see README, Free tier keep-alive), secured by the same
 x-admin-secret header used by the admin dashboard. Picks up report-gate leads
 captured ~3 days ago that haven't yet received a digest, finds the single
 highest-ROI quick win in their report, and emails it as a gentle nudge to act.

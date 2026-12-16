@@ -4,11 +4,11 @@ import { NextResponse } from 'next/server';
 //
 // IMPORTANT: This route does NOT self-schedule. Vercel Hobby crons that run
 // more than once/day silently break ALL deploys, so vercel.json has no cron.
-// Keep-alive is driven by GitHub Actions (.github/workflows/cron-jobs.yml)
-// hitting Render's /health directly every ~10 min and waiting out cold starts:
+// Keep-alive is driven by cron-job.org hitting Render's /health directly every
+// 10 min (.github/workflows/cron-jobs.yml is a disabled standby replacement):
 //   https://workscanai.onrender.com/health
 // This route is kept as an optional alternative ping target (it also logs
-// round-trip latency), but the GitHub workflow is the source of truth.
+// round-trip latency), but the external cron is the source of truth.
 export async function GET() {
   const backendUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL;
 
