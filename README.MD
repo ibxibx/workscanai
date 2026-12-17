@@ -508,19 +508,24 @@ Both are listed in `sitemap.ts` alongside static routes; `/admin`, `/auth`, and 
 workscanai/
 ├── backend/
 │   ├── app/
-│   │   ├── api/routes/
-│   │   │   ├── workflows.py      # POST /workflows, POST /analyze (SSE + JSON), GET /results/{id}
-│   │   │   │                     # GET /share/{code}, DB-backed rate limiting
-│   │   │   ├── extraction.py     # POST /parse-tasks, POST /extract-tasks (Job Scanner),
-│   │   │   │                     # POST /extract-linkedin, POST /transcribe
-│   │   │   ├── job_scan.py       # POST /job-scan/research, POST /job-scan/analyze
-│   │   │   │                     # GET /quota, POST /job-scan/n8n-templates
-│   │   │   ├── reports.py        # GET /reports/{id}/pdf|docx, POST /reports/combined/{format}
-│   │   │   │                     # POST /reports/{share_code}/email (gated report + lead capture)
-│   │   │   ├── auth.py           # POST /auth/request, /auth/verify-otp — CSPRNG OTP + brute-force lock
-│   │   │   ├── admin.py          # GET /admin/stats, /admin/geo, backfill + reset-rate-limits tools
-│   │   │   ├── cron.py           # POST /cron/quick-win-digest — T+3 retention email
-│   │   │   └── track.py          # POST /track — first-party privacy-safe page view tracking
+│   │   ├── api/
+│   │   │   ├── routes/           # every route is mounted under /api (main.py)
+│   │   │   │   ├── workflows.py  # POST /workflows, GET /workflows, GET /workflows/{id}
+│   │   │   │   │                 # POST /analyze (SSE + JSON), GET /results/{id}
+│   │   │   │   │                 # GET /share/{code}, GET /share/{code}/workflow — DB-backed rate limiting
+│   │   │   │   ├── extraction.py # POST /parse-tasks, POST /extract-tasks (Job Scanner),
+│   │   │   │   │                 # POST /extract-linkedin, POST /transcribe
+│   │   │   │   ├── job_scan.py   # POST /job-scan/research, POST /job-scan/analyze,
+│   │   │   │   │                 # POST /job-scan/n8n-templates, GET /quota
+│   │   │   │   ├── reports.py    # GET /reports/{id}/pdf|docx, POST /reports/combined/pdf|docx
+│   │   │   │   │                 # POST /reports/{share_code}/email (gated report + lead capture)
+│   │   │   │   ├── auth.py       # POST /auth/request, POST /auth/verify-otp, GET /auth/verify (magic link),
+│   │   │   │   │                 # GET /auth/me — CSPRNG 4-digit OTP + brute-force lock
+│   │   │   │   ├── admin.py      # GET /admin/stats, GET /admin/geo, POST /admin/reset-rate-limits,
+│   │   │   │   │                 # POST /admin/backfill-n8n/{id}, POST /admin/backfill-confidence/{id}
+│   │   │   │   ├── cron.py       # POST /cron/quick-win-digest — T+3 retention email
+│   │   │   │   └── track.py      # POST /track — first-party privacy-safe page view tracking
+│   │   │   └── schemas.py        # Legacy request/response schemas (not imported; see schemas/)
 │   │   ├── core/
 │   │   │   ├── config.py         # Pydantic Settings — single source of truth for all secrets/env
 │   │   │   ├── auth.py           # Centralized admin auth — constant-time compare, fail-closed
@@ -532,56 +537,97 @@ workscanai/
 │   │   │   └── workflow.py       # ORM: User, MagicToken, Workflow, Task, Analysis,
 │   │   │                         # AnalysisResult (inc. decision_layer), ReportLead, PageView
 │   │   ├── schemas/
-│   │   │   └── workflow.py       # Pydantic schemas — all fields inc. decision_layer
+│   │   │   └── workflow.py       # Pydantic schemas used by the routes — inc. decision_layer
 │   │   ├── services/
 │   │   │   ├── ai_analyzer.py    # Batched Claude API call — all tasks in ONE request
 │   │   │   │                     # Decision-layer scoring rules, strategic task calibration
-│   │   │   ├── n8n_template_client.py    # Purpose-built n8n canvas per task category
-│   │   │   ├── n8n_workflows_extended.py # Extended builder library — 40+ categories total
+│   │   │   ├── n8n_template_client.py    # n8n canvas builders + registry: 40 categories, aliases
+│   │   │   ├── n8n_workflows_extended.py # Standalone copy of the 20 extended builders (not imported;
+│   │   │   │                             # the live versions are in n8n_template_client.py)
 │   │   │   ├── job_scanner.py    # JobScanner service — Tavily search + Claude task extraction
 │   │   │   └── report_generator.py # PDF (ReportLab) + DOCX (python-docx) — bilingual, full parity
 │   │   └── main.py               # FastAPI app, CORS, route registration
-│   ├── tests/                    # pytest — analyzer, n8n canvas, job scanner, security, SSE streaming
+│   ├── scripts/                  # One-off backfill, seeding and debug scripts (not run in prod)
+│   ├── tests/                    # pytest — analyzer, n8n canvas, job scanner, security, SSE streaming,
+│   │                             # secret-scan hook, eval metrics/runner/dataset
+│   ├── start.py                  # Local dev server (uvicorn on :8000); start.bat / start.ps1 wrap it
+│   ├── Dockerfile
 │   └── requirements.txt
 │
 ├── frontend/
-│   └── src/
-│       ├── app/
-│       │   ├── page.tsx                        # Landing page + workflow input form
-│       │   ├── scan/page.tsx                   # Job Scanner
-│       │   ├── templates/page.tsx              # Public industry sample-report gallery
-│       │   ├── automatable/                    # Programmatic SEO role hub (hub + [slug] pages)
-│       │   ├── dashboard/
-│       │   │   ├── page.tsx                    # Dashboard — analyses, aggregate stats
-│       │   │   └── results/[id]/
-│       │   │       ├── page.tsx                # Results — all sections, badges, exports
-│       │   │       └── roadmap/page.tsx        # Phased implementation roadmap
-│       │   ├── report/[code]/
-│       │   │   ├── page.tsx                    # Public share page (no auth)
-│       │   │   ├── EmailGateCard.tsx            # Email-gated full report unlock
-│       │   │   ├── WalkthroughCta.tsx           # Post-unlock guided next step
-│       │   │   └── opengraph-image.tsx         # Auto-generated OG card (edge runtime)
-│       │   ├── auth/page.tsx                   # Email + 4-digit OTP login
-│       │   ├── admin/page.tsx                  # Admin dashboard (stats, geo, tools)
-│       │   ├── privacy/page.tsx, impressum/page.tsx  # GDPR/TTDSG legal pages
-│       │   ├── sitemap.ts, robots.ts           # SEO — programmatic sitemap of all indexable routes
-│       │   └── api/[...path]/route.ts          # Catch-all Vercel proxy → Render
-│       ├── components/
-│       │   ├── WorkflowForm.tsx                # All input modes, context selector, SSE progress
-│       │   ├── CookieConsent.tsx               # GDPR/TTDSG consent banner
-│       │   ├── LanguageToggle.tsx              # 3D flag EN/DE switch
-│       │   ├── PostHogProvider.tsx             # Consent-gated PostHog init
-│       │   ├── BackendWarming.tsx              # Cold-start "waking up" UI state
-│       │   └── report/                         # N8nWorkflowsSection, ReportSections
-│       ├── i18n/                               # Cookie-based EN/DE locale layer (config, client, server, messages)
-│       └── lib/
-│           ├── auth.tsx                        # useAuth hook — email from localStorage
-│           ├── consent.ts                      # Cookie-consent state + CustomEvent bus
-│           └── wake-ping.ts                    # Backend warm-up ping on page load
+│   ├── public/                   # Logo, favicon, banners, screenshots, llms.txt (site-level)
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── layout.tsx                      # Root layout — site metadata (SEO/OG), providers
+│   │   │   ├── page.tsx                        # Landing page + workflow input form
+│   │   │   ├── scan/                           # Job Scanner (page.tsx + layout.tsx with SEO metadata)
+│   │   │   ├── templates/                      # Public industry sample-report gallery (verticals.ts = cards)
+│   │   │   ├── automatable/                    # Programmatic SEO role hub + [slug] pages (roles.ts = data)
+│   │   │   ├── dashboard/
+│   │   │   │   ├── layout.tsx, page.tsx, error.tsx  # Dashboard — analyses, aggregate stats, own nav
+│   │   │   │   └── results/[id]/
+│   │   │   │       ├── page.tsx                # Results — all sections, badges, exports
+│   │   │   │       ├── loading.tsx, error.tsx, not-found.tsx
+│   │   │   │       └── roadmap/page.tsx        # Phased implementation roadmap
+│   │   │   ├── report/[code]/
+│   │   │   │   ├── page.tsx                    # Public share page (no auth)
+│   │   │   │   ├── ReportActions.tsx           # Share / LinkedIn caption / audit framing actions
+│   │   │   │   ├── EmailGateCard.tsx           # Email-gated full report unlock
+│   │   │   │   ├── WalkthroughCta.tsx          # Post-unlock guided next step
+│   │   │   │   └── opengraph-image.tsx         # Auto-generated OG card (edge runtime)
+│   │   │   ├── auth/
+│   │   │   │   ├── page.tsx                    # Email + 4-digit OTP login
+│   │   │   │   └── verify/page.tsx             # Magic-link verification
+│   │   │   ├── linkedin-receiver/              # LinkedIn bookmarklet import (page + bookmarklet source)
+│   │   │   ├── admin/page.tsx                  # Admin dashboard (stats, geo, tools)
+│   │   │   ├── privacy/page.tsx, impressum/page.tsx  # GDPR/TTDSG legal pages
+│   │   │   ├── not-found.tsx                   # Custom 404
+│   │   │   ├── sitemap.ts, robots.ts           # SEO — programmatic sitemap of all indexable routes
+│   │   │   └── api/
+│   │   │       ├── [...path]/route.ts          # Catch-all Vercel proxy → Render
+│   │   │       ├── quota/route.ts              # Dedicated quota proxy (forwards the real client IP)
+│   │   │       └── keep-alive/route.ts         # Pings the Render backend (called by the external scheduler)
+│   │   ├── components/
+│   │   │   ├── WorkflowForm.tsx                # All input modes, context selector, SSE progress
+│   │   │   ├── SiteHeader.tsx                  # Shared header (hidden on pages with their own nav)
+│   │   │   ├── CookieConsent.tsx               # GDPR/TTDSG consent banner
+│   │   │   ├── LanguageToggle.tsx              # 3D flag EN/DE switch
+│   │   │   ├── PostHogProvider.tsx             # Consent-gated PostHog init
+│   │   │   ├── PageTracker.tsx                 # First-party page views → POST /api/track
+│   │   │   ├── BackendWarming.tsx              # Cold-start "waking up" UI state
+│   │   │   └── report/                         # N8nWorkflowsSection, ReportSections, reportContext
+│   │   ├── i18n/                               # Cookie-based EN/DE locale layer (config, client, server,
+│   │   │                                       # format, messages/en + de)
+│   │   └── lib/
+│   │       ├── api.ts                          # API client (relative /api in prod, localhost:8000 in dev)
+│   │       ├── auth.tsx                        # AuthProvider / useAuth — email session in localStorage, 7-day expiry
+│   │       ├── analytics.ts                    # Safe PostHog funnel-event wrapper (no-ops without a key)
+│   │       ├── audience.ts                     # Visitor audience / niche attribution
+│   │       ├── consent.ts                      # Cookie-consent state + CustomEvent bus
+│   │       ├── n8nSetupGuide.ts                # Auto-written Markdown setup guide per n8n workflow
+│   │       ├── utils.ts                        # Tailwind class merge, currency/hours formatting
+│   │       └── wake-ping.ts                    # Backend warm-up ping on page load
+│   ├── Dockerfile
+│   └── vercel.json
 │
-├── .github/workflows/cron-jobs.yml  # Keep-alive (every ~10 min) + daily quick-win digest, cold-start tolerant
-├── render.yaml                  # Render deployment config
-└── docker-compose.yml           # Local full-stack dev
+├── evals/                        # Eval harness — dataset, metrics, runner, reports (see evals/README.md)
+├── specs/                        # Spec-driven development: mission, tech stack, roadmap, features/NNN-slug
+├── tests/                        # Whole-stack probes (e2e_test.py, retest.py) + secret-scan utilities
+├── scripts/                      # Local Windows setup/start helpers + secret_scan_precommit.py
+├── docker/docker-compose.yml     # Local full-stack dev
+├── sample-reports/               # Example PDF reports
+├── pics/                         # README images
+├── .claude/skills/               # Vendored agent skills for spec-driven work (do not edit)
+├── .githooks/pre-commit          # Secret-scan guard (enable: git config core.hooksPath .githooks)
+├── .github/
+│   ├── workflows/cron-jobs.yml   # Keep-alive + daily digest, cold-start tolerant — disabled for now;
+│   │                             # cron-job.org is the live scheduler
+│   └── ISSUE_TEMPLATE/, pull_request_template.md
+├── render.yaml                   # Render deployment config
+├── ARCHITECTURE.md               # System design and deployment
+├── CLAUDE.md, AGENTS.md          # Instructions for coding agents
+├── CONTRIBUTING.md, SECURITY.md, LICENSE, CHANGELOG.md
+└── llms.txt                      # Repo summary for LLMs and agents
 ```
 
 ---
