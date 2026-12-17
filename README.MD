@@ -115,7 +115,7 @@ Most organisations have no systematic way to answer this. WorkScanAI answers it 
 
 ## The Solution
 
-Submit your team's tasks via **voice recording**, **document upload**, or **manual entry**.
+Submit your team's tasks via **voice recording**, **document upload** or **manual entry** — or just enter a **job title** and let the Job Scanner research the role.
 Receive a scored automation assessment, concrete ROI projection, phased implementation roadmap, and a decision-layer breakdown distinguishing what AI can automate from what requires irreplaceable human judgment — then export it as a polished DOCX or PDF report.
 
 ---
@@ -189,7 +189,7 @@ With the help of **WorkScanAI** — plus my **personal free consultation** (at y
 | 📊 **Visual Dashboard** | All analyses with aggregate stats, euro savings, combined report download |
 | 🛡️ **Legal & Accuracy Disclaimer** | Standardised disclaimer footer on every report surface (web, PDF, DOCX) |
 | 📧 **Email-Gated Full Report** | Visitors can unlock the full PDF + n8n export by email — captured as a named lead |
-| ⏰ **Quick-Win Retention Digest** | Daily cron emails report-gate leads their single highest-ROI quick win 3 days after they viewed a report |
+| ⏰ **Quick-Win Retention Digest** | Built, not currently scheduled: a cron endpoint that emails report-gate leads their single highest-ROI quick win 3 days after they viewed a report |
 
 <h3 align="center">🌐 Growth, SEO & Discovery</h3>
 <p align="center"><em>Public surfaces built to bring people in.</em></p>
@@ -233,7 +233,7 @@ With the help of **WorkScanAI** — plus my **personal free consultation** (at y
 |---|---|---|
 | **Frontend** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 | SSR, client components, edge routes |
 | **Backend** | Python 3.11, FastAPI 0.115 | REST API, SSE streaming, AI orchestration |
-| **AI / LLM** | Anthropic Claude — `claude-haiku-4-5` (analysis), `claude-sonnet-4` (extraction) | Batched task scoring, structured extraction, Vision OCR |
+| **AI / LLM** | Anthropic Claude — `claude-haiku-4-5` for every call (analysis, task extraction, Job Scanner, Vision OCR) | Batched task scoring, structured extraction, Vision OCR |
 | **Database** | Turso (libSQL cloud SQLite) | Persistent cloud SQLite — survives Render redeploys, free forever |
 | **Auth** | Resend (transactional email) + custom CSPRNG OTP | Magic link / 4-digit OTP email flow, brute-force locked |
 | **Search** | Tavily Search API | Real job-posting research for the Job Scanner |
@@ -253,13 +253,14 @@ Browser
   │
   ├── /dashboard, /report/*  →  Next.js (Vercel)
   │
-  └── Long-running calls (>10s) bypass Vercel proxy entirely:
-       POST /api/analyze       →  direct to Render (25–31s)
-       POST /api/parse-tasks   →  direct to Render (15–27s)
-       POST /api/extract-tasks →  direct to Render (variable)
+  └── Long-running calls bypass the Vercel proxy entirely:
+       POST /api/analyze           →  direct to Render (25–31s)
+       POST /api/job-scan/analyze  →  direct to Render (30–40s)
+       POST /api/parse-tasks       →  direct to Render (15–27s)
+       POST /api/extract-tasks     →  direct to Render (variable)
 ```
 
-**Why this split:** Vercel serverless functions have a 10-second hard limit on the Hobby tier. The AI analysis endpoint takes 25–31 seconds for 6+ tasks. Those three routes call Render directly from the browser to bypass the Vercel timeout — all other endpoints go through the Next.js proxy as normal.
+**Why this split:** the Next.js proxy is a Vercel serverless function with a time limit (10 seconds on the Hobby tier when this was designed; the catch-all proxy route now sets `maxDuration = 120`). The AI analysis takes 25–31 seconds for 6+ tasks, plus up to a minute more if Render is cold-starting. Those four routes call Render directly from the browser so they can never hit the proxy's limit; everything else, including `POST /api/job-scan/research`, goes through the Next.js proxy.
 
 ### Live Progress via SSE
 `POST /api/analyze` streams real progress over Server-Sent Events instead of leaving the user staring at a spinner for 25–31 seconds:
@@ -270,7 +271,7 @@ Browser
 4. If the deployed backend doesn't support SSE yet (or the client requests plain JSON), the endpoint transparently falls back to a single synchronous response — fully backward compatible
 
 ### Cold-Start Warming
-The Render free tier spins the backend down after inactivity, causing the first request to hang for 20–50s. `wake-ping.ts` fires a warm-up ping as soon as the page loads, and `BackendWarming.tsx` shows an explicit "waking up the server" state on the dashboard, results, roadmap, and public report pages instead of a raw fetch error.
+The Render free tier spins the backend down after ~15 minutes of inactivity, so the first request can hang for up to a minute (60–70s has been observed) while it boots. `wake-ping.ts` fires a warm-up ping as soon as the page loads, and `BackendWarming.tsx` shows an explicit "waking up the server" state on the dashboard, results, roadmap, and public report pages instead of a raw fetch error.
 
 ---
 
@@ -322,7 +323,7 @@ WorkScanAI uses a **magic link / OTP email flow** — no passwords:
 1. User enters their email address
 2. A 4-digit OTP is sent via **Resend** transactional email (English or German, based on locale)
 3. User enters the code in a 4-box OTP input (paste, auto-advance, backspace, auto-submit)
-4. Session stored in `localStorage` — persists across tabs and page refreshes
+4. Session stored in `localStorage` with a 7-day expiry — persists across tabs and page refreshes
 
 **Security hardening:**
 - OTP codes are generated with `secrets.choice` (CSPRNG) — not `random`, which is predictable
@@ -346,7 +347,7 @@ The shim translates SQLAlchemy queries into Turso's HTTP pipeline API, handling:
 - Float serialisation (must be JSON number, not string)
 - Connection pooling and retry logic
 
-**Local development** falls back to SQLite automatically when `DATABASE_URL` starts with `sqlite://`.
+**Local development** falls back to SQLite (`DATABASE_URL`) automatically when `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are not both set.
 
 ---
 
@@ -357,16 +358,16 @@ Supported via `backend/app/api/routes/extraction.py`:
 
 | Category | Formats |
 |---|---|
-| Text | `.txt`, `.md`, `.rst`, `.rtf`, `.csv`, `.tsv`, `.json`, `.xml`, `.html`, `.yaml`, `.log` |
+| Text | `.txt`, `.md`, `.rst`, `.rtf`, `.csv`, `.tsv`, `.json`, `.xml`, `.html`, `.yaml`, `.yml`, `.log` |
 | Documents | `.pdf`, `.docx`, `.doc`, `.odt` |
-| Spreadsheets | `.xlsx`, `.xls`, `.xlsm`, `.ods` |
+| Spreadsheets | `.xlsx`, `.xls`, `.xlsm`, `.xlsb`, `.ods` |
 | Presentations | `.pptx`, `.ppt` |
-| Images (OCR) | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`, `.tiff`, `.heic`, `.svg`, `.ico` |
+| Images (OCR) | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`, `.tiff`, `.tif`, `.heic`, `.heif`, `.avif`, `.svg`, `.ico` |
 
 Images are processed via Claude Vision API (OCR). All other formats use native Python libraries.
 
 ### Job Scanner (Tavily + Claude Pipeline)
-Enter any job title and optionally an industry. The two-step pipeline (split to stay within Vercel's 60s limit):
+Enter any job title and optionally an industry. The pipeline is split into two requests so neither runs too long:
 
 **Step 1 — Research** (`POST /job-scan/research`, ~15–20s):
 1. **Tavily Search API** fetches real job posting content for the role from across the web
@@ -378,7 +379,7 @@ Enter any job title and optionally an industry. The two-step pipeline (split to 
 2. Generates and persists an **n8n automation canvas** (see below)
 3. Saves the workflow to DB, returns `workflow_id` + `share_code` for redirect
 
-Both endpoints share the same 5/24h rate limit (IP + email) as the standard analyzer. Both are called directly from the browser to Render (bypass Vercel proxy — they exceed the 10s serverless limit).
+Both endpoints share the standard analyzer's quota (5 per rolling 24 hours; research checks it by IP, analyze by IP and email). Research goes through the Vercel proxy; analyze is called directly from the browser to Render (see [Long-Running Endpoint Workaround](#long-running-endpoint-workaround)).
 
 ### n8n Workflow Generation
 
@@ -386,8 +387,8 @@ Every Job Scanner result includes a **downloadable n8n workflow JSON** — a sin
 
 **Architecture:**
 - `N8nTemplateClient` (`backend/app/services/n8n_template_client.py`) builds the canvas from **purpose-built workflow patterns** per task category — not the n8n community search API (confirmed broken: returns the same 10 templates for every query regardless of search terms)
-- **40+ task categories** mapped from task descriptions: `reporting`, `scheduling`, `communication`, `data_entry`, `research`, `analysis`, `customer_support`, `sales`, `marketing`, `hr`, `finance`, `devops`, `legal`, `content`, `product`, `seo`, `social_media`, `ecommerce`, `logistics`, `procurement`, `security`, `healthcare_admin`, `investor_relations`, and more
-- Claude Haiku curates which patterns are most relevant for the specific job title before building
+- **40 task categories** (plus 130+ aliases) mapped from task descriptions: `reporting`, `scheduling`, `communication`, `data_entry`, `research`, `analysis`, `customer_support`, `sales`, `marketing`, `hr`, `finance`, `devops`, `legal`, `content`, `product`, `seo`, `social_media`, `ecommerce`, `logistics`, `procurement`, `security`, `healthcare_admin`, `investor_relations`, and more
+- Category matching is rule-based (category name + aliases), so building the canvas needs no extra LLM call
 
 **Canvas format:**
 - One merged `.json` file per scan — directly importable into any n8n instance via **File → Import**
@@ -400,8 +401,8 @@ Every Job Scanner result includes a **downloadable n8n workflow JSON** — a sin
 
 **Download:** available as a button on the Job Scanner results page — returns the JSON directly, browser saves as `{job_title}_n8n_workflows.json`.
 
-### LinkedIn Import
-Paste a LinkedIn profile or company page URL. Claude Haiku infers the role context from the URL slug + any pasted text. If the user pastes their headline and current position description, the extraction is highly accurate. Without pasted text, a generic professional context is generated with a prompt to add more detail.
+### LinkedIn Import (not currently active)
+Currently switched off in the input form — see [Planned & Tested](#planned--tested--not-currently-active). When enabled: paste a LinkedIn profile or company page URL. Claude Haiku infers the role context from the URL slug + any pasted text. If the user pastes their headline and current position description, the extraction is highly accurate. Without pasted text, a generic professional context is generated with a prompt to add more detail.
 
 ---
 
@@ -427,7 +428,7 @@ Visitors on a public `/report/{code}` page can unlock the full PDF report and th
 - `EmailGateCard.tsx` renders the gate on the report page; `WalkthroughCta.tsx` offers a guided next step after unlock
 
 ### Quick-Win Retention Digest
-A daily cron job (`POST /api/cron/quick-win-digest`, secured by `x-admin-secret`; scheduler: see *Free tier keep-alive* below) finds report leads captured 3–10 days earlier (the extra days catch up any missed run) who haven't yet received a follow-up, picks the single highest-ROI *easy* task from their report, and emails it as a gentle nudge — turning a one-time report view into a second touch.
+**Status: built, not currently scheduled** — no scheduler calls it right now (see *Free tier keep-alive* below). When run daily, the cron endpoint (`POST /api/cron/quick-win-digest`, secured by `x-admin-secret`) finds report leads captured 3–10 days earlier (the extra days catch up any missed run) who haven't yet received a follow-up, picks the single highest-ROI *easy* task from their report, and emails it as a gentle nudge — turning a one-time report view into a second touch.
 
 ---
 
@@ -457,7 +458,7 @@ Available at `/admin` (password-protected via `x-admin-secret` header, constant-
 
 - **Stats** — total users, workflows, analyses, tasks, average automation score
 - **Context breakdown** — analyses by Individual / Team / Company
-- **Input mode breakdown** — manual / voice / document / LinkedIn
+- **Input mode breakdown** — manual / voice / document / job scan (older records may also show LinkedIn)
 - **Traffic & referral breakdown** — sourced from the first-party page-view tracker
 - **Geo dashboard** — `GET /admin/geo` — country + city traffic with visitor counts and percentages, filterable to the last 1/3/6 months or all-time; shows the full long tail, no top-N cap
 - **User table** — all registered emails with workflow counts
@@ -637,7 +638,7 @@ workscanai/
 ### Prerequisites
 
 - Python 3.11+
-- Node.js 18+
+- Node.js 20.9+ (required by Next.js 16)
 - An [Anthropic API key](https://console.anthropic.com/)
 - A [Tavily API key](https://tavily.com/) for the Job Scanner (optional — only needed for that feature)
 - A [Resend API key](https://resend.com/) for email OTP
@@ -670,6 +671,7 @@ ADMIN_SECRET=your-admin-password
 OWNER_IP=
 
 # Bot protection
+# Despite the name, this is the cap per rolling 24 hours (per IP, and per email where signed in)
 MAX_ANALYSES_PER_HOUR=5
 RECAPTCHA_SECRET_KEY=
 RECAPTCHA_MIN_SCORE=0.5
@@ -686,6 +688,9 @@ DATABASE_URL=sqlite:///C:/absolute/path/outside/project/workscan.db
 # PostHog server-side analytics (optional)
 POSTHOG_API_KEY=phc_...
 POSTHOG_HOST=https://eu.i.posthog.com
+
+# Salt for hashing visitor IPs in the first-party tracker — set your own random value in production
+TRACK_IP_SALT=
 
 CORS_ORIGINS=http://localhost:3000,https://yourapp.vercel.app
 ```
@@ -736,7 +741,7 @@ The FastAPI backend runs as a **web service** on Render:
 ANTHROPIC_API_KEY, TAVILY_API_KEY, RESEND_API_KEY, FROM_EMAIL, APP_URL,
 ADMIN_SECRET, OWNER_IP, RECAPTCHA_SECRET_KEY,
 TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, CORS_ORIGINS,
-POSTHOG_API_KEY, POSTHOG_HOST
+POSTHOG_API_KEY, POSTHOG_HOST, TRACK_IP_SALT
 ```
 
 > ⚠️ Never use the Render dashboard's "Environment" editor to save vars — it replaces ALL vars on each save. Use the Render REST API (`PUT /v1/services/{id}/env-vars`) instead.
@@ -746,12 +751,13 @@ POSTHOG_API_KEY, POSTHOG_HOST
 ### Vercel (Frontend)
 
 1. Import the GitHub repo
-2. **Root directory:** leave blank (not `frontend`) so `vercel.json` is respected
-3. **Build command:** `cd frontend && npm install && npm run build`
-4. **Output directory:** `frontend/.next`
+2. **Root directory:** `frontend`
+3. **Framework preset:** Next.js, with the default build, output and install commands (no overrides)
+4. `frontend/vercel.json` is intentionally empty — no crons (see *Free tier keep-alive* above)
 
 **Environment variables on Vercel:**
 ```
+API_URL=https://your-render-service.onrender.com          # used by the /api proxy routes
 NEXT_PUBLIC_API_URL=https://your-render-service.onrender.com
 NEXT_PUBLIC_BACKEND_URL=https://your-render-service.onrender.com
 NEXT_PUBLIC_RECAPTCHA_SITE_KEY=...
@@ -760,17 +766,17 @@ NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com
 ```
 
 ### Long-Running Endpoint Workaround
-Three endpoints bypass the Vercel proxy because they exceed the 10s serverless limit:
+Four endpoints bypass the Vercel proxy so a slow AI call or a Render cold start can never hit the proxy's time limit:
 
 | Endpoint | Typical duration | Strategy |
 |---|---|---|
 | `POST /api/analyze` | 25–31s | Called directly from browser to Render |
 | `POST /api/parse-tasks` | 15–27s | Called directly from browser to Render |
-| `POST /api/job-scan/research` | 15–20s | Called directly from browser to Render |
 | `POST /api/job-scan/analyze` | 30–40s | Called directly from browser to Render |
 | `POST /api/extract-tasks` | variable (doc upload) | Called directly from browser to Render |
+| `POST /api/job-scan/research` | 15–20s | Through the Vercel proxy (`maxDuration = 120`) |
 
-This is handled in `WorkflowForm.tsx` using `NEXT_PUBLIC_BACKEND_URL`.
+This is handled in `WorkflowForm.tsx` using `NEXT_PUBLIC_BACKEND_URL` (the OTP sign-in calls go direct to Render the same way).
 
 ---
 
@@ -814,12 +820,12 @@ Hard-won insights from building this project.
 | Career Pivot section missing from PDF | Section was wrapped in `if pivot_tasks:` — silently skipped when AI returned no pivot data | Always render section with fallback default skills |
 | React StrictMode double API calls | StrictMode double-mounts components in dev, resetting `useRef` guards | Disable StrictMode in `next.config.ts` during development |
 | Render env vars silently wiped | Render dashboard "Save" replaces ALL vars atomically | Use Render REST API (`PUT /v1/services/{id}/env-vars`) for any env var changes |
-| Vercel `vercel.json` ignored | Root directory was set to `frontend` in Vercel dashboard | Clear root directory; set explicit build commands |
+| Vercel `vercel.json` ignored | Root directory was set to `frontend` in Vercel dashboard while the config lived at the repo root | At the time: cleared the root directory. Today the project uses root `frontend` with default Next.js settings and an empty `frontend/vercel.json` |
 | Hardcoded admin-secret fallback (a backdoor) | Three route files each defined their own `_require_admin` and read `ADMIN_SECRET` via scattered `os.getenv` calls, so one copy drifted to a literal fallback | Centralize into one `require_admin` dependency (`app.core.auth`) backed by typed `Settings` — fails closed when unset, constant-time compare |
 | `/admin/backfill-confidence` returned Turso `500` | Route read `workflow.confidence` for the JSON response *after* `db.commit()` — Turso's HTTP-pipeline session had already detached the object | Snapshot the response fields into local variables *before* calling `commit()` |
 | 4-digit OTP crackable in a live session | Codes were TTL-limited but not attempt-limited — 10,000 combinations is brute-forceable inside 15 minutes | Track failed attempts per email in-memory, lock after 5 within the TTL window until a new code is requested |
 | Dashboard/results/roadmap 403'd on a fresh session | Authenticated routes had no recovery path if the session email didn't match the workflow owner (e.g. after a logout/login) | Recover access via the workflow's public `share_code` instead of hard-failing to a dead end |
-| First page load after Render cold-start looked broken | No visual difference between "still loading" and "backend is down" on a 20–50s free-tier wake-up | `wake-ping.ts` fires an early warm-up request; `BackendWarming.tsx` renders an explicit "waking up" state instead of a raw error |
+| First page load after Render cold-start looked broken | No visual difference between "still loading" and "backend is down" on a free-tier wake-up of up to a minute | `wake-ping.ts` fires an early warm-up request; `BackendWarming.tsx` renders an explicit "waking up" state instead of a raw error |
 | Analysis calls timed out on Render's free tier | Each task was sent to Claude as a separate sequential API call — N tasks meant N round-trips | Batch every task into ONE Claude API request per analysis |
 
 > Looking for implementation detail behind any feature above? Every category has its own deep-dive section further down — Analysis Intelligence, Input Modes, Admin Dashboard, Localization, Privacy & Analytics, Growth & SEO Surfaces. Use the **📑 Contents** dropdown at the top of this file to jump straight there.
@@ -865,7 +871,7 @@ These features were fully built and tested but pulled from the live product pend
 | Feature | Status | Notes |
 |---|---|---|
 | 🔗 **LinkedIn Import** | Built & tested | Paste a LinkedIn profile URL or raw text — Claude extracts role, tasks, and context automatically. Removed from active input modes; code preserved in `WorkflowForm.tsx`. Planned for re-activation with a dedicated scraping/proxy layer. |
-| 🔍 **Job Scanner** | ✅ Live | Paste any job posting URL — Tavily fetches the page, Claude Haiku extracts tasks and sets context. Available as a tab in `WorkflowForm`. Rate-limit pre-flight check fires before any background work begins. |
+| 🔍 **Job Scanner** | ✅ Live | Enter any job title — Tavily searches real job postings, Claude Haiku extracts tasks and sets context. Available as a tab in `WorkflowForm` and at `/scan`. Rate-limit pre-flight check fires before any background work begins. |
 
 ---
 
