@@ -1,0 +1,12 @@
+# WorkScanAI
+
+> Open-source AI workflow scanner. Enter a job title or describe a workflow and get a per-task automation score, ROI in hours and cost saved, risk flags, and importable n8n workflows. Free, no signup. Next.js + FastAPI + Claude.
+
+- [Live app](https://workscanai.vercel.app): Run a scan without signing up.
+- [Site index for LLMs](https://workscanai.vercel.app/llms.txt): Product pages, sample reports by industry and role automation pages.
+- [README](https://github.com/ibxibx/workscanai/blob/main/README.MD): Features, tech stack, setup and deployment.
+- [Architecture](https://github.com/ibxibx/workscanai/blob/main/ARCHITECTURE.md): System design, data flow and deployment (Vercel, Render, Turso).
+- [Specs and roadmap](https://github.com/ibxibx/workscanai/tree/main/specs): Mission, tech stack and roadmap; the project is built spec-first.
+- [Evaluation](https://github.com/ibxibx/workscanai/tree/main/evals): How analysis quality is measured and how eval labels are made.
+- [Sample reports](https://github.com/ibxibx/workscanai/tree/main/sample-reports): Example reports as PDFs.
+- [Contributing](https://github.com/ibxibx/workscanai/blob/main/CONTRIBUTING.md) and [Security](https://github.com/ibxibx/workscanai/blob/main/SECURITY.md).

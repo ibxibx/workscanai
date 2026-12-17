@@ -22,6 +22,11 @@
 [![Claude AI](https://img.shields.io/badge/Claude-Anthropic-cc785c)](https://www.anthropic.com/)
 [![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20DE-6366f1)](#localization-en--de)
 [![License](https://img.shields.io/badge/License-MIT-22c55e)](LICENSE)
+
+[![Live demo](https://img.shields.io/website?url=https%3A%2F%2Fworkscanai.vercel.app&label=live%20demo&up_message=online)](https://workscanai.vercel.app)
+[![GitHub stars](https://img.shields.io/github/stars/ibxibx/workscanai?style=flat)](https://github.com/ibxibx/workscanai/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/ibxibx/workscanai)](https://github.com/ibxibx/workscanai/commits/main)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/ibxibx/workscanai)
 </div>
 
 
@@ -793,7 +798,7 @@ Hard-won insights from building this project.
 
 ## Contributing
 
-Contributions welcome — open an issue first to discuss.
+Contributions welcome — open an issue first to discuss. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [SECURITY.md](SECURITY.md) for reporting vulnerabilities privately.
 
 **Enhancement ideas:**
 - Recharts visualisations — donut score chart, effort/impact priority matrix
