@@ -622,7 +622,7 @@ workscanai/
 ├── .githooks/pre-commit          # Secret-scan guard (enable: git config core.hooksPath .githooks)
 ├── .github/
 │   ├── workflows/cron-jobs.yml   # Keep-alive + daily digest, cold-start tolerant — disabled for now;
-│   │                             # cron-job.org is the live scheduler
+│   │                             # UptimeRobot + cron-job.org keep the backend awake
 │   └── ISSUE_TEMPLATE/, pull_request_template.md
 ├── render.yaml                   # Render deployment config
 ├── ARCHITECTURE.md               # System design and deployment
@@ -746,7 +746,26 @@ POSTHOG_API_KEY, POSTHOG_HOST, TRACK_IP_SALT
 
 > ⚠️ Never use the Render dashboard's "Environment" editor to save vars — it replaces ALL vars on each save. Use the Render REST API (`PUT /v1/services/{id}/env-vars`) instead.
 
-**Free tier keep-alive:** the live scheduler is **cron-job.org** — `GET https://workscanai.onrender.com/health` every 10 min, emailing only after 3 consecutive failures. `.github/workflows/cron-jobs.yml` is a cold-start-tolerant replacement (keep-alive + daily quick-win digest, waits for `/health` before calling; repo secret `ADMIN_SECRET` is set) but is **disabled** while GitHub Actions is blocked on this account by a billing lock. `vercel.json` has no cron — Vercel Hobby crons that run more than once a day break deploys.
+#### Free tier keep-alive
+
+Render's free tier puts the backend to sleep after 15 minutes without traffic, and the next visitor then waits about a minute for it to boot. Two free external services ping `GET https://workscanai.onrender.com/health` so that it stays awake:
+
+| Service | Interval | What it does |
+|---|---|---|
+| **UptimeRobot** | 5 min | Keeps the backend awake **and** monitors it: checks that the response contains `healthy` and emails when it doesn't. A second monitor watches the frontend. |
+| **cron-job.org** | 10 min | Second, independent pinger. Emails after 3 consecutive failures and disables the job after too many. |
+
+**What UptimeRobot solves.** On 24 Dec 2026 one cron-job.org ping never reached the app. With pings only every 10 minutes, that single miss was enough to pass the 15-minute limit, so Render put the backend to sleep. Every later cron-job.org ping got a 503 without waking it, and after 26 failures cron-job.org disabled the job. The app itself had not crashed. UptimeRobot closes that gap:
+
+- **Margin:** at 5-minute intervals a single missed ping no longer lets the backend fall asleep.
+- **Redundancy:** if one service stops, the other keeps pinging.
+- **Alerts:** an outage triggers an email instead of going unnoticed.
+
+**Setting up the monitor.** Use the **Keyword** type with the keyword `healthy` and "start incident when keyword does not exist". The plain HTTP type sends `HEAD` on the free plan, which `/health` rejects with a 405, so it reports the backend as down when it is fine.
+
+**Limits.** Pings reduce sleeping but don't guarantee uptime; only a paid Render instance never sleeps. One always-on service uses up to 744 of the 750 free hours per month, which are shared by the whole Render workspace, so don't keep a second free service awake there.
+
+**Standby:** `.github/workflows/cron-jobs.yml` is a cold-start-tolerant replacement (keep-alive + daily quick-win digest, waits for `/health` before calling; repo secret `ADMIN_SECRET` is set) but is **disabled** while GitHub Actions is blocked on this account by a billing lock. `vercel.json` has no cron — Vercel Hobby crons that run more than once a day break deploys.
 
 ### Vercel (Frontend)
 
