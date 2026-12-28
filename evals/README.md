@@ -91,6 +91,12 @@ by band, the unbiased estimate) and 10 targeted (largest model–label gaps). Th
 sheet shows task text only. Do not open `review/selection_v2.json` while
 reviewing: it maps rows to tasks.
 
+Status: a first pass is filled in, but not imported. It differs from many of the
+labels, and in nine rows the score contradicts the human-judgement answer; the
+column title was easy to read the wrong way round and has been reworded. Until
+those rows are re-checked, no agreement figure is published. `import` stops on
+such contradictions (`--allow-contradictions` overrides).
+
 ## What gets measured
 
 | Metric | Question it answers |
@@ -208,6 +214,8 @@ v2 label review before any prompt tuning.
   they still show the Claude default; backfilling them is the next step. Because
   the scorer is also a Claude model, agreement on Claude-drafted labels may be
   flattered by shared model habits, and a full human review remains planned.
+- All accuracy figures measure agreement with these labels, not with an
+  independent human judgement. The label review (item 011) is not finished.
 - The CLI backend adds a one-line neutral system prompt and ignores `max_tokens`;
   use `--backend api` for a production-identical run.
 - 100 tasks is still a small set: treat differences of a few points as noise.

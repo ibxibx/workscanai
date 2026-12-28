@@ -145,6 +145,43 @@ class TestReview:
             review.read_sheet(xlsx, sel)
 
 
+    def test_labels_never_contradict_themselves(self):
+        recs = load_dataset(DEFAULT_DATASET)
+        rows = [{"review_id": r["id"], **r["label"]} for r in recs]
+        assert review.contradictions(rows) == []
+
+    def test_contradictions_are_found(self):
+        row = {"review_id": "R01", "score_min": 85, "score_max": 100, "decision_layer": "full"}
+        assert review.contradictions([row])
+        assert review.contradictions([{**row, "score_min": 30, "score_max": 55, "decision_layer": "none"}])
+        assert not review.contradictions([{**row, "decision_layer": "none"}])
+        assert not review.contradictions([{**row, "decision_layer": "partial"}])
+
+    def test_import_stops_on_contradictions_unless_allowed(self, tmp_path, monkeypatch):
+        recs = load_dataset(DEFAULT_DATASET)
+        sel = review.select_tasks(recs, BASELINE_V2)
+        xlsx, selection = tmp_path / "r.xlsx", tmp_path / "sel.json"
+        review.export_sheet(recs, sel, xlsx)
+        selection.write_text(json.dumps({"selection": sel}), encoding="utf-8")
+        review.fill_sheet_for_test(xlsx, {s["review_id"]: (85, 100, "full") for s in sel})
+        (tmp_path / "reports").mkdir()
+        monkeypatch.setattr(review, "REVIEW_DIR", tmp_path)
+        monkeypatch.setattr(review, "EVALS_DIR", tmp_path)
+        monkeypatch.setattr(review, "SELECTION", selection)
+        out = tmp_path / "review_v2_test.json"
+        args = ["import", str(xlsx), "--reviewer", "test"]
+        assert review.main(args) == 1 and not out.exists()
+        assert review.main(args + ["--allow-contradictions"]) == 0 and out.exists()
+
+
+def test_dataset_hash_ignores_line_endings(tmp_path):
+    lf, crlf, other = tmp_path / "lf", tmp_path / "crlf", tmp_path / "other"
+    lf.write_bytes(b"a\nb\n")
+    crlf.write_bytes(b"a\r\nb\r\n")
+    other.write_bytes(b"a\nc\n")
+    assert runner._sha256(lf) == runner._sha256(crlf) != runner._sha256(other)
+
+
 def test_replay_can_report_on_holdout_only(tmp_path):
     out = tmp_path / "h.md"
     assert runner.main(["--replay", str(BASELINE_V2), "--split", "holdout", "--out", str(out)]) == 0

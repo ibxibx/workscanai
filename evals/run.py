@@ -40,7 +40,8 @@ def _rel(path: Path) -> str:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+    # Hash with LF endings: git checks files out as CRLF on Windows, which is not a content change.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
 
 
 def _git_commit() -> str:
