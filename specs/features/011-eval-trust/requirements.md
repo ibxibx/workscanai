@@ -2,14 +2,15 @@
 
 - **Roadmap item:** `specs/roadmap.md` → Phase 1, item 011 (agreed with the owner on 2026-10-16 as the step before 003)
 - **Branch:** `feat/011-eval-trust` (stacked on 010 until PR #6 merges)
-- **Status:** implemented (label review itself pending: owner fills the sheet)
+- **Status:** implemented (label review: first pass filled in, nine contradictory rows to re-check before import)
 
 ## Problem
 
 The harness produces numbers, but four things are unproven before we use it to
 judge pipeline changes (003+):
 
-1. **Labels:** written by Claude and scored by Claude. No human has checked them,
+1. **Labels:** mostly drafted by Claude and scored by Claude. Ian and collaborators
+   set or corrected part of them, but there has been no systematic blind review,
    so we do not know how much of the "error" is the model and how much the labels.
 2. **Sensitivity:** nobody has shown the harness turns red when the analyzer is
    broken. An eval that cannot fail proves nothing.

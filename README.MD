@@ -816,7 +816,8 @@ recorded run without calling a model.
 | Malformed or incomplete results shown as complete | 1% |
 
 Labels were drafted with Claude following [`evals/LABELING.md`](evals/LABELING.md);
-part of them were set or corrected by Ian and collaborators. Details and caveats:
+part of them were set or corrected by Ian and collaborators. The figures measure agreement
+with these labels; a blind human review of them is still in progress. Details and caveats:
 [`evals/README.md`](evals/README.md).
 Roadmap and specs: [`specs/`](specs/).
 

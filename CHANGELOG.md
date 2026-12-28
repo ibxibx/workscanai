@@ -27,6 +27,10 @@ item adds a line under **Unreleased** in the same PR.
   with agreement report `evals.review`. (011)
 
 ### Fixed
+- Label review: the "who decides" column was easy to read the wrong way round; it now
+  asks how much human judgement is needed, and `evals.review import` stops when a
+  score contradicts that answer. Replaying a run on Windows no longer claims the
+  dataset changed because of line endings. 011 docs corrected. (011)
 - Scheduled jobs no longer fail on Render cold starts: keep-alive and the
   quick-win digest moved from cron-job.org (30s timeout vs ~70s of 503s while
   Render boots) to `.github/workflows/cron-jobs.yml`, which waits for

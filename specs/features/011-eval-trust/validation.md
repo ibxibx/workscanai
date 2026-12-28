@@ -17,7 +17,10 @@
       and equal to the committed file (tests). `--split holdout` replay reports 50 tasks.
 - [x] A6 Both committed baseline reports replay byte-identically (no format change for `--split all`).
 - [x] A7 `backend/app` and dataset files unchanged.
-- [ ] A8 Owner's filled review imported and agreement report committed (follow-up, needs the owner).
+- [ ] A8 Owner's filled review imported and agreement report committed. The first pass is
+      filled in; `import` stops on R02, R06, R09, R11, R13, R17, R18, R27 and R28, where
+      the score contradicts the human-judgement answer. The re-check is no longer fully
+      blind, so the report must say so.
 
 ## Quality gates
 
@@ -30,7 +33,7 @@
 > python -m pytest backend/tests/test_eval_trust.py -q         (before evals/splits|canary|compare|review existed)
 1 error during collection
 > python -m pytest backend/tests -q                             (laptop, after)
-see PR description
+110 passed   (re-run on merged main, 2026-12-28)
 
 > python -m evals.canary evals/runs/baseline-v2-20261002T090155Z.jsonl
 mutation           metric             expect     base  mutated  result
